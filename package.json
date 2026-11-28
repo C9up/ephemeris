@@ -14,6 +14,14 @@
     "./schema": {
       "types": "./src/schema.ts",
       "import": "./src/schema.ts"
+    },
+    "./sitemap": {
+      "types": "./src/sitemap.ts",
+      "import": "./src/sitemap.ts"
+    },
+    "./robots": {
+      "types": "./src/robots.ts",
+      "import": "./src/robots.ts"
     }
   },
   "scripts": {
@@ -56,6 +64,14 @@
       "./schema": {
         "types": "./dist/schema.d.ts",
         "import": "./dist/schema.js"
+      },
+      "./sitemap": {
+        "types": "./dist/sitemap.d.ts",
+        "import": "./dist/sitemap.js"
+      },
+      "./robots": {
+        "types": "./dist/robots.d.ts",
+        "import": "./dist/robots.js"
       }
     },
     "access": "public"

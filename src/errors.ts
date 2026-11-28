@@ -82,6 +82,18 @@ export const E_EPHEMERIS_CYCLE = createError<[string]>(
 	"E_EPHEMERIS_CYCLE",
 );
 
+/** A character XML 1.0 cannot hold: a control character, U+FFFE, U+FFFF or a lone surrogate. */
+export const E_EPHEMERIS_INVALID_CHARACTER = createError<[string, string]>(
+	"%s contains %s, which XML 1.0 cannot hold",
+	"E_EPHEMERIS_INVALID_CHARACTER",
+);
+
+/** A sitemap past the protocol's limits: 50,000 URLs or 50 MB uncompressed. */
+export const E_EPHEMERIS_SITEMAP_TOO_LARGE = createError<[string]>(
+	"%s; split the URLs into a sitemap index",
+	"E_EPHEMERIS_SITEMAP_TOO_LARGE",
+);
+
 /** A value nested deeper than the limit. */
 export const E_EPHEMERIS_TOO_DEEP = createError<[string, number]>(
 	"%s is nested deeper than %d levels",

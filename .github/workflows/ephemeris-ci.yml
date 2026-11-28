@@ -54,6 +54,11 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm build
+      # The sitemaps are proved against the official schemas, with xmllint.
+      # The schemas are fetched rather than committed (Google's are "All
+      # Rights Reserved"); the schema test fails in CI if either is missing.
+      - run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends libxml2-utils
+      - run: node scripts/fetch-sitemap-xsd.mjs
       # With coverage: the thresholds in vitest.config.ts are only a gate
       # if something runs them.
       - run: pnpm test:coverage
