@@ -366,8 +366,19 @@ export async function* gzip(
 	// once its output is read.
 	const feeding = (async () => {
 		try {
-			for await (const chunk of chunks)
-				await writer.write(encoder.encode(chunk));
+			// A chunk may end on the first half of a surrogate pair whose
+			// second half opens the next chunk: encoded alone, each half would
+			// become U+FFFD. The first half waits for the next chunk.
+			let pending = "";
+			for await (const chunk of chunks) {
+				const text = pending + chunk;
+				const last = text.charCodeAt(text.length - 1);
+				const split = last >= 0xd800 && last <= 0xdbff;
+				pending = split ? text.slice(-1) : "";
+				const whole = split ? text.slice(0, -1) : text;
+				if (whole !== "") await writer.write(encoder.encode(whole));
+			}
+			if (pending !== "") await writer.write(encoder.encode(pending));
 			await writer.close();
 		} catch (error) {
 			await writer.abort(error).catch(() => undefined);

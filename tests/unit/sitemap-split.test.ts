@@ -265,6 +265,22 @@ describe("ephemeris > sitemap > gzip", () => {
 		expect(await gunzip(await collect(gzip(["a", "b"])))).toBe("ab");
 	});
 
+	it("keeps a character whose surrogate pair is split across chunks", async () => {
+		for (const chunks of [
+			["Bonjour \uD83D", "\uDE00"],
+			["\uD83D", "", "\uDE00!"],
+			["a\uD83D"],
+		]) {
+			const parts = await collect(gzip(chunks));
+			const bytes = new Uint8Array(
+				await new Response(
+					new Blob(parts).stream().pipeThrough(new DecompressionStream("gzip")),
+				).arrayBuffer(),
+			);
+			expect(bytes).toEqual(new TextEncoder().encode(chunks.join("")));
+		}
+	});
+
 	it("ends with the source's error", async () => {
 		await expect(
 			collect(gzip(sitemapStream(["/", "//evil.example/"], { origin }))),
