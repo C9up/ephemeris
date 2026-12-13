@@ -140,6 +140,15 @@ export function w3cDatetime(value: Date | string, what: string): string {
 		if (Number.isNaN(value.getTime())) {
 			throw new E_EPHEMERIS_INVALID_DATE([what, "an invalid Date"]);
 		}
+		// Past year 9999 or before year 0, `toISOString` writes an expanded
+		// year (`+010000`, `-000001`) the W3C profile does not allow.
+		const year = value.getUTCFullYear();
+		if (year < 0 || year > 9999) {
+			throw new E_EPHEMERIS_INVALID_DATE([
+				what,
+				`${value.toISOString()} (a W3C Datetime year has four digits)`,
+			]);
+		}
 		return value.toISOString();
 	}
 	if (typeof value !== "string") {

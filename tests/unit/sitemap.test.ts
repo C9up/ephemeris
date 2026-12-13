@@ -185,6 +185,22 @@ describe("ephemeris > sitemap > refusals", () => {
 		}
 	});
 
+	it("refuses a Date whose year W3C Datetime cannot write in four digits", () => {
+		for (const year of [10000, -1]) {
+			const lastmod = new Date(Date.UTC(year, 0, 1));
+			expect(() => sitemap([{ loc: "/", lastmod }], { origin })).toThrow(
+				errors.E_EPHEMERIS_INVALID_DATE,
+			);
+		}
+		for (const year of [0, 9999]) {
+			const lastmod = new Date(Date.UTC(2000, 0, 1));
+			lastmod.setUTCFullYear(year);
+			expect(sitemap([{ loc: "/", lastmod }], { origin })).toContain(
+				`<lastmod>${lastmod.toISOString()}</lastmod>`,
+			);
+		}
+	});
+
 	it("refuses what the URL parser cannot read, and a lastmod that is no date", () => {
 		expect(() => sitemap(["https://[::1/"], { origin })).toThrow(
 			/is not a URL/,
