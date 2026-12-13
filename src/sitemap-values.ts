@@ -131,7 +131,10 @@ const W3C_DATETIME =
 	/^(\d{4})(?:-(\d{2})(?:-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-](\d{2}):(\d{2})))?)?)?$/;
 
 function daysInMonth(year: number, month: number): number {
-	return new Date(Date.UTC(year, month, 0)).getUTCDate();
+	// setUTCFullYear, not Date.UTC: the latter reads years 0 to 99 as 1900s.
+	const date = new Date(0);
+	date.setUTCFullYear(year, month, 0);
+	return date.getUTCDate();
 }
 
 /** `lastmod` as the protocol writes it. */

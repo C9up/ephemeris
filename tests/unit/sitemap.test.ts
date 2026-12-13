@@ -88,6 +88,17 @@ describe("ephemeris > sitemap > output", () => {
 			);
 		}
 	});
+
+	it("checks February 29 against the real year, 0000 to 0099 included", () => {
+		for (const lastmod of ["0000-02-29", "0004-02-29"]) {
+			expect(sitemap([{ loc: "/", lastmod }], { origin })).toContain(
+				`<lastmod>${lastmod}</lastmod>`,
+			);
+		}
+		expect(() =>
+			sitemap([{ loc: "/", lastmod: "0100-02-29" }], { origin }),
+		).toThrow(errors.E_EPHEMERIS_INVALID_DATE);
+	});
 });
 
 describe("ephemeris > sitemap > refusals", () => {
