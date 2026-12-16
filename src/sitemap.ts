@@ -362,6 +362,16 @@ export async function* gzip(
 	const writer = compression.writable.getWriter();
 	const reader = compression.readable.getReader();
 	const encoder = new TextEncoder();
+	// The source is read by hand rather than with `for await`: the reading
+	// side must be able to close it while the writing side still waits for
+	// its next chunk, which `for await` only does from inside its own loop.
+	const source = iteratorOf(chunks);
+	let sourceOpen = true;
+	const closeSource = async (): Promise<void> => {
+		if (!sourceOpen) return;
+		sourceOpen = false;
+		await source.return?.();
+	};
 	// Writing and reading run side by side: the stream only takes more input
 	// once its output is read.
 	const feeding = (async () => {
@@ -370,8 +380,24 @@ export async function* gzip(
 			// second half opens the next chunk: encoded alone, each half would
 			// become U+FFFD. The first half waits for the next chunk.
 			let pending = "";
-			for await (const chunk of chunks) {
-				const text = pending + chunk;
+			while (true) {
+				// The reading side may close the source at any await of this
+				// loop: it is not read again after that.
+				if (!sourceOpen) return;
+				let step: IteratorResult<string>;
+				try {
+					step = await source.next();
+				} catch (error) {
+					// A source that throws is done: it is not closed again.
+					sourceOpen = false;
+					throw error;
+				}
+				if (step.done === true) {
+					sourceOpen = false;
+					break;
+				}
+				if (!sourceOpen) return;
+				const text = pending + step.value;
 				const last = text.charCodeAt(text.length - 1);
 				const split = last >= 0xd800 && last <= 0xdbff;
 				pending = split ? text.slice(-1) : "";
@@ -382,6 +408,8 @@ export async function* gzip(
 			await writer.close();
 		} catch (error) {
 			await writer.abort(error).catch(() => undefined);
+			// As `for await` does, the first error wins over a failed close.
+			await closeSource().catch(() => undefined);
 			throw error;
 		}
 	})();
@@ -397,5 +425,17 @@ export async function* gzip(
 		await feeding;
 	} finally {
 		await reader.cancel().catch(() => undefined);
+		// A reader that stops early closes the source, even one waiting for
+		// its next chunk, so it can let go of what it holds.
+		await closeSource();
 	}
+}
+
+/** The iterator of `chunks`, sync or async, read with `await` either way. */
+function iteratorOf(
+	chunks: Iterable<string> | AsyncIterable<string>,
+): Iterator<string> | AsyncIterator<string> {
+	return Symbol.asyncIterator in chunks
+		? chunks[Symbol.asyncIterator]()
+		: chunks[Symbol.iterator]();
 }

@@ -287,6 +287,70 @@ describe("ephemeris > sitemap > gzip", () => {
 		).rejects.toThrow(errors.E_EPHEMERIS_INVALID_URL);
 	});
 
+	it("closes a source waiting for its next chunk, once, when the reader stops (bug 012)", async () => {
+		// Hard to compress, so the stream gives output before the source ends.
+		let seed = 1;
+		const noise = Array.from({ length: 256 * 1024 }, () => {
+			seed = (seed * 1103515245 + 12345) % 2147483648;
+			return String.fromCharCode(33 + (seed % 90));
+		}).join("");
+		let returnCalls = 0;
+		let waiting = false;
+		let release: (() => void) | undefined;
+		let given = false;
+		const chunks: AsyncIterable<string> = {
+			[Symbol.asyncIterator]: () => ({
+				next: async (): Promise<IteratorResult<string>> => {
+					if (!given) {
+						given = true;
+						return { done: false, value: noise };
+					}
+					waiting = true;
+					await new Promise<void>((resolve) => {
+						release = resolve;
+					});
+					waiting = false;
+					return { done: true, value: undefined };
+				},
+				return: async (): Promise<IteratorResult<string>> => {
+					returnCalls += 1;
+					release?.();
+					return { done: true, value: undefined };
+				},
+			}),
+		};
+
+		const compressed = gzip(chunks);
+		const first = await compressed.next();
+		expect(first.done).toBe(false);
+		await compressed.return(undefined);
+		await new Promise((resolve) => setTimeout(resolve, 10));
+
+		expect(returnCalls).toBe(1);
+		expect(waiting).toBe(false);
+	});
+
+	it("does not close a source that ended on its own", async () => {
+		let returnCalls = 0;
+		const chunks: AsyncIterable<string> = {
+			[Symbol.asyncIterator]: () => {
+				let i = 0;
+				return {
+					next: async (): Promise<IteratorResult<string>> =>
+						i < 2
+							? { done: false, value: String(i++) }
+							: { done: true, value: undefined },
+					return: async (): Promise<IteratorResult<string>> => {
+						returnCalls += 1;
+						return { done: true, value: undefined };
+					},
+				};
+			},
+		};
+		expect(await gunzip(await collect(gzip(chunks)))).toBe("01");
+		expect(returnCalls).toBe(0);
+	});
+
 	it("stops cleanly when the reader stops early", async () => {
 		const compressed = gzip(sitemapStream(source(100_000).pages, { origin }));
 		await compressed.next();
