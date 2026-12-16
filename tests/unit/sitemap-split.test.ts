@@ -202,6 +202,45 @@ describe("ephemeris > sitemap > split", () => {
 		expect(file?.lastmod).toBe("2026-11-28T09:00:00Z");
 	});
 
+	it("tells apart two lastmods within the same millisecond (bug 013)", async () => {
+		const newest = async (
+			...lastmods: string[]
+		): Promise<string | undefined> => {
+			const [file] = await collect(
+				splitSitemaps(
+					lastmods.map((lastmod, i) => ({ loc: `/p/${i}`, lastmod })),
+					{ origin },
+				),
+			);
+			return file?.lastmod;
+		};
+		expect(
+			await newest(
+				"2026-12-16T12:00:00.000100Z",
+				"2026-12-16T12:00:00.000900Z",
+			),
+		).toBe("2026-12-16T12:00:00.000900Z");
+		expect(
+			await newest(
+				"2026-12-16T12:00:00.000900Z",
+				"2026-12-16T12:00:00.000100Z",
+			),
+		).toBe("2026-12-16T12:00:00.000900Z");
+		expect(
+			await newest(
+				"2026-12-16T13:00:00.0001+01:00",
+				"2026-12-16T12:00:00.00009Z",
+			),
+		).toBe("2026-12-16T13:00:00.0001+01:00");
+		// The same instant written two ways: the first one stays.
+		expect(
+			await newest("2026-12-16T12:00:00.5Z", "2026-12-16T12:00:00.500000Z"),
+		).toBe("2026-12-16T12:00:00.5Z");
+		expect(
+			await newest("2026-12-16T12:00:00.0019Z", "2026-12-16T12:00:00.002Z"),
+		).toBe("2026-12-16T12:00:00.002Z");
+	});
+
 	it("leaves lastmod out when no page has one, and yields nothing for no page", async () => {
 		const [file] = await collect(splitSitemaps(["/a"], { origin }));
 		expect(file && "lastmod" in file).toBe(false);

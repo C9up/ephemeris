@@ -269,9 +269,35 @@ function checkLimit(
 	return value;
 }
 
-/** The time a W3C Datetime names, for comparing two of them. */
-function instant(value: string): number {
-	return Date.parse(value);
+/**
+ * The time a W3C Datetime names, for comparing two of them: the epoch
+ * millisecond, and the fraction digits past it. The profile allows any number
+ * of fraction digits, and `Date.parse` stops at the millisecond, so two
+ * values within the same millisecond would compare equal.
+ */
+interface Instant {
+	ms: number;
+	/** Fraction digits past the millisecond, trailing zeros removed. */
+	rest: string;
+}
+
+function instant(value: string): Instant {
+	const fraction = /\.(\d+)/.exec(value)?.[1];
+	if (fraction === undefined) return { ms: Date.parse(value), rest: "" };
+	// The milliseconds are cut, not rounded, before parsing: how far an
+	// engine reads past them is not specified.
+	const millis = fraction.slice(0, 3).padEnd(3, "0");
+	return {
+		ms: Date.parse(value.replace(`.${fraction}`, `.${millis}`)),
+		rest: fraction.slice(3).replace(/0+$/, ""),
+	};
+}
+
+/** Whether `a` is a later time than `b`. */
+function isLater(a: Instant, b: Instant): boolean {
+	if (a.ms !== b.ms) return a.ms > b.ms;
+	const width = Math.max(a.rest.length, b.rest.length);
+	return a.rest.padEnd(width, "0") > b.rest.padEnd(width, "0");
 }
 
 /**
@@ -308,7 +334,7 @@ export async function* splitSitemaps(
 
 	let n = 1;
 	let parts: string[] = [];
-	let newest: { text: string; at: number } | undefined;
+	let newest: { text: string; at: Instant } | undefined;
 	let namespaces = 0;
 	let budget = new Budget(maxUrls, maxBytes, frame);
 	let read = 0;
@@ -344,7 +370,7 @@ export async function* splitSitemaps(
 		if (typeof entry === "object" && entry.lastmod !== undefined) {
 			const text = w3cDatetime(entry.lastmod, `${where}.lastmod`);
 			const at = instant(text);
-			if (newest === undefined || at > newest.at) newest = { text, at };
+			if (newest === undefined || isLater(at, newest.at)) newest = { text, at };
 		}
 	}
 	if (budget.items > 0) yield file();
